@@ -134,8 +134,8 @@
 #include <PubSubClient.h>
 
 // --- ตั้งค่า Wi-Fi & MQTT ---
-const char* WIFI_SSID   = "YOUR_WIFI_NAME";
-const char* WIFI_PASS   = "YOUR_WIFI_PASS";
+const char* WIFI_SSID   = "@JumboPlusIoT";
+const char* WIFI_PASS   = "thanathipfri28";
 const char* MQTT_BROKER = "broker.hivemq.com";
 const int   MQTT_PORT   = 1883;
 const char* PREFIX      = "levi/team01/";
@@ -147,18 +147,22 @@ const char* PREFIX      = "levi/team01/";
 #define BTN_RUN  25
 #define BTN_SP   26
 
-const float TUBE_LEN = 45.0; // ความยาวท่อจริง (cm)
+const float TUBE_LEN = 28.0; // ความยาวท่อจริง (cm)
 const float ALPHA    = 0.30; // EMA Filter
 const float DT       = 0.02; // 50 Hz = 0.02 s
 
-// ค่าตั้งต้น โหมด A & FAULT
-int PWM_HIGH = 178; // ~70%
-int PWM_LOW  = 102; // ~40%
-int PWM_SAFE = 50;  // ~20%
-const float HYST_CM = 1.5, FAULT_ENTER_D = 12.0, FAULT_EXIT_D = 15.0;
+// ค่าตั้งต้น โหมด A & FAULT (พัดลม 24V @ 500 Hz)
+int PWM_HIGH = 145; // ~56.9% (ถ้าท่อสูงขึ้นแล้วแรงไม่พอขึ้นถึง 15 cm ขยับเป็น 178-185)
+int PWM_LOW  = 122; // ~47.8% (ผ่อนลมให้ลูกลงช้าๆ ไม่ตกกระแทก)
+int PWM_SAFE = 0;   // 0% เวลา FAULT ให้พัดลมดับเพื่อให้ลูกตก
+
+// ท่อ 28 cm: ช่วงปลอดภัย 5 - 24 cm (เว้นระยะห่างหัวเซ็นเซอร์ > 4 cm)
+const float HYST_CM       = 0.6; // ระยะเผื่อ Hysteresis โหมด A
+const float FAULT_ENTER_D = 4.0; // เข้า FAULT เมื่อลูกสูงเกิน 28 - 4.0 = 24.0 cm
+const float FAULT_EXIT_D  = 7.0; // ออก FAULT เมื่อลูกลงต่ำกว่า 28 - 7.0 = 21.0 cm
 
 // ค่าตั้งต้น โหมด B (PID)
-float PWM_HOVER = 55.0; // ค่า PWM (%) ที่ลูกบอลลอยนิ่งแถวกลางท่อ
+float PWM_HOVER = 52.0; // ค่า PWM (%) ที่ลูกลอยนิ่งแถวกลางท่อ (ดูจาก Gauge แล้วปรับตามจริง)
 float kp = 2.0, ki = 0.1, kd = 0.5;
 float pidIntegral = 0.0, prevH = 0.0, dTermFilt = 0.0;
 
@@ -166,9 +170,10 @@ enum SysState { IDLE, RUNNING, FAULT };
 SysState state = IDLE;
 char ctrlMode = 'A';
 
-float spList[] = {15.0, 20.0, 25.0};
+// Setpoint สำหรับท่อ 28 cm (ช่วงใช้งานจริง 5 - 22 cm)
+float spList[] = {10.0, 15.0, 20.0};
 int spIdx = 1;
-float setpoint = 20.0;
+float setpoint = 15.0;
 
 volatile unsigned long echoStart = 0, echoDur = 0;
 volatile bool echoReady = false;
@@ -189,7 +194,7 @@ bool readBtn(int pin, bool &st, bool &rawPrev, unsigned long &tChg) {
 bool st1 = HIGH, r1 = HIGH, st2 = HIGH, r2 = HIGH;
 unsigned long t1 = 0, t2 = 0;
 
-float hRaw = 0.0, hFilt = 0.0, dFilt = 30.0;
+float hRaw = 0.0, hFilt = 0.0, dFilt = TUBE_LEN;
 int pwmOut = 0;
 unsigned long lastLoopMs = 0, lastEchoMs = 0, faultClearMs = 0;
 unsigned long lastPubMs = 0, lastMqttTryMs = 0;
@@ -225,7 +230,8 @@ void mqttCallback(char* topic, byte* payload, unsigned int len) {
     }
   } else if (strstr(topic, "cmd/setpoint")) {
     float v = atof(msg);
-    if (v >= 10.0 && v <= TUBE_LEN - 10.0) setpoint = v;
+    // ช่วง Setpoint ที่ยอมรับได้สำหรับท่อ 28 cm: 5.0 ถึง 22.0 cm
+    if (v >= 5.0 && v <= TUBE_LEN - 6.0) setpoint = v;
   } else if (strstr(topic, "cmd/mode")) {
     if (msg[0] == 'A' || msg[0] == 'B') { ctrlMode = msg[0]; resetPidState(); }
   } else if (strstr(topic, "cmd/pid")) {
@@ -257,7 +263,7 @@ void setup() {
   pinMode(BTN_SP, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(ECHO_PIN), echoISR, CHANGE);
 
-  ledcAttach(PWM_PIN, 25000, 8); // ESP32 Core v3.x
+  ledcAttach(PWM_PIN, 500, 8); // ใช้ 500 Hz ที่ปรับความเร็วพัดลม 24V ได้เนียน
   ledcWrite(PWM_PIN, 0);
 
   WiFi.mode(WIFI_STA);
