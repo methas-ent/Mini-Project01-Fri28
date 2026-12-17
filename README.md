@@ -134,8 +134,8 @@
 #include <PubSubClient.h>
 
 // --- ตั้งค่า Wi-Fi & MQTT ---
-const char* WIFI_SSID   = "YOUR_WIFI_NAME";
-const char* WIFI_PASS   = "YOUR_WIFI_PASS";
+const char* WIFI_SSID   = "@JumboPlusIoT";
+const char* WIFI_PASS   = "thanathipfri28";
 const char* MQTT_BROKER = "broker.hivemq.com";
 const int   MQTT_PORT   = 1883;
 const char* PREFIX      = "levi/team01/";
@@ -147,18 +147,18 @@ const char* PREFIX      = "levi/team01/";
 #define BTN_RUN  25
 #define BTN_SP   26
 
-const float TUBE_LEN = 30.0; // ความยาวท่อจริง (cm)
+const float TUBE_LEN = 28.0; // ความยาวท่อจริง (cm)
 const float ALPHA    = 0.30; // EMA Filter
 const float DT       = 0.02; // 50 Hz = 0.02 s
 
 // ค่าตั้งต้น โหมด A & FAULT
-int PWM_HIGH = 178; // ~70%
-int PWM_LOW  = 102; // ~40%
-int PWM_SAFE = 50;  // ~20%
-const float HYST_CM = 1.5, FAULT_ENTER_D = 12.0, FAULT_EXIT_D = 15.0;
+int PWM_HIGH = 145; // ~56.9%
+int PWM_LOW  = 122; // ~47.8%
+int PWM_SAFE = 0;  // ~0%
+const float HYST_CM = 0.6, FAULT_ENTER_D = 4.0, FAULT_EXIT_D = 7.0;
 
 // ค่าตั้งต้น โหมด B (PID)
-float PWM_HOVER = 55.0; // ค่า PWM (%) ที่ลูกบอลลอยนิ่งแถวกลางท่อ
+float PWM_HOVER = 52.0; // ค่า PWM (%) ที่ลูกบอลลอยนิ่งแถวกลางท่อ
 float kp = 2.0, ki = 0.1, kd = 0.5;
 float pidIntegral = 0.0, prevH = 0.0, dTermFilt = 0.0;
 
@@ -286,7 +286,7 @@ void setup() {
   pinMode(BTN_SP, INPUT_PULLUP);
   attachInterrupt(digitalPinToInterrupt(ECHO_PIN), echoISR, CHANGE);
 
-  ledcAttach(PWM_PIN, 25000, 8); // ESP32 Core v3.x
+  ledcAttach(PWM_PIN, 500, 8); // ESP32 Core v3.x
   ledcWrite(PWM_PIN, 0);
 
   WiFi.mode(WIFI_STA);
